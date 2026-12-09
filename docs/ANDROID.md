@@ -54,7 +54,7 @@ with the Windows ones.
 ## Where the code differs
 
 - `src/mod/gd_offsets.hpp`, `src/mod/gd_globals.hpp`: the raw offsets and seed addresses, as
-  `GDOFF(windows 2.2081, windows 2.2091, android64 2.2091)`.
+  `GDOFF(windows 2.2081, windows 2.2091, android64 2.2091, android32 2.2091)`.
 - `src/mod/gd_offsets_check.cpp`: holds each raw offset against the bindings at compile time, and the
   sizes of the classes the mod allocates itself against what the game's own `create()` allocates.
 - `src/solver/areaenv.hpp`: `areaPos` calls `getRealPosition()` on Android.

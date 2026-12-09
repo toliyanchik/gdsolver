@@ -104,6 +104,16 @@ static_assert(sizeof(EffectGameObject) == 0x730);
 static_assert(sizeof(PlayLayer) == 0x3a38);
 static_assert(sizeof(GJEffectManager) == 0x678);
 #endif
+#if GEODE_COMP_GD_VERSION >= 22091 && defined(GEODE_IS_ANDROID32)
+// The same sizes on android32 (2.2091, armv7), each the number the game's own create() hands
+// operator new (libcocos2dcpp.so: GJGameLevel::create 0x4b161c, PlayerObject::create 0x447f28,
+// EffectGameObject::create 0x4e9c70, PlayLayer::create 0x40b3f0, GJEffectManager::create 0x5c2be4).
+static_assert(sizeof(GJGameLevel) == 0x558, "the bindings' GJGameLevel must be the game's 0x558 bytes: GJGameLevel::create() allocates it inline");
+static_assert(sizeof(PlayerObject) == 0x9a8);
+static_assert(sizeof(EffectGameObject) == 0x670);
+static_assert(sizeof(PlayLayer) == 0x3010);
+static_assert(sizeof(GJEffectManager) == 0x3b0);
+#endif
 
 }  // namespace
 

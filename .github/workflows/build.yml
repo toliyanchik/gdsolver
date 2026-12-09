@@ -1,6 +1,6 @@
 # The package for Geometry Dash 2.2091 on Geode 6.0.0 (mod.json names both platforms), built with geode-sdk/build-geode-mod: upstream's own action, the SDK of the
-# version mod.json asks for and the bindings of geode-sdk/bindings pinned to the commit below. Windows (Ninja + clang + Release + LTO) and Android64 are built by
-# one job each, and the `package` job joins the two into the one `gdsolver.solver.geode` (geode package merge, through upstream's combine action). That
+# version mod.json asks for and the bindings of geode-sdk/bindings pinned to the commit below. Windows (Ninja + clang + Release + LTO), Android64 and Android32
+# are built by one job each, and the `package` job joins them into the one `gdsolver.solver.geode` (geode package merge, through upstream's combine action). That
 # single file is what a release carries, whatever the platform of the person installing it.
 #
 # The point of building here rather than locally is that the binary attached to a release can be traced to a commit of the public tree. The pitfalls
@@ -37,6 +37,9 @@ jobs:
           - name: Android64 (GD 2.2091, Geode 6)
             os: ubuntu-latest
             target: Android64
+          - name: Android32 (GD 2.2091, Geode 6)
+            os: ubuntu-latest
+            target: Android32
 
     steps:
       - uses: actions/checkout@v7

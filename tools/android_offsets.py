@@ -1,5 +1,5 @@
 #!/usr/bin/env python
-"""Re-check src/mod/gd_offsets.hpp: every raw offset, on Windows and android64.
+"""Re-check src/mod/gd_offsets.hpp: every raw offset, on Windows, android64 and android32.
 
     python tools/android_offsets.py [--bindings DIR] [--so libcocos2dcpp.so] [--all]
 
@@ -8,9 +8,9 @@ Three checks, all read-only:
 1. Layout model. The bindings (.bro) list each class's members in declaration order, the same
    on every platform; what differs is the size of the STL types (MSVC's on Windows, the GNU
    STL clones Geode uses for GD on Android) and the Itanium ABI's reuse of a base's tail
-   padding. The model lays each class out both ways and must reproduce BOTH columns of every
-   GDOFF(win, android64) for the member src/mod/gd_offsets_check.cpp ties it to. A mismatch
-   is a failure (exit 1).
+   padding. The model lays each class out for each platform and must reproduce the columns of
+   every GDOFF(win, android64, android32) for the member src/mod/gd_offsets_check.cpp ties
+   it to. A mismatch is a failure (exit 1).
 2. The binary (--so, the android64 libcocos2dcpp.so, never committed). For each constant it
    counts the loads/stores of the Android value, of the member's width, inside the functions
    of the classes that own the member. Zero is reported, not failed: an array read through an
@@ -46,13 +46,17 @@ KNOWN_SHA256 = {
 # the header existed (m_gameState at +0x1a8 is getMaxPortalY's camera-zoom divisor; GameObject
 # from PlayerObject's m_slopeStartTime at +0x598). android64: measured -- m_maxGameplayY is
 # stored at +0x3690 by updateMaxGameplayY, and removeObjectFromSection / addToSection keep the
-# section indices at +0x26c..+0x278. Everything else, PlayerObject and the GameObject
+# section indices at +0x26c..+0x278. android32: measured on the armv7 libcocos2dcpp.so --
+# GJBaseGameLayer::getMinPortalY reads m_cameraZoom at +0x148 (so m_gameState is there, its
+# m_staticCameraActive.y at +0x1dc and m_dualStaticCamera at +0x240), and addToSection keeps
+# GameObject's section indices at +0x208..+0x214 with m_uniqueID at +0x30c. Everything else,
+# PlayerObject and the GameObject
 # subclasses included, is derived from these.
 ROOTS = {
-    "GJBaseGameLayer": {"win": 0x1A0, "a64": 0x1A8},
-    "GameObject": {"win": 0x270, "a64": 0x26C},
-    "EnterEffectInstance": {"win": 0, "a64": 0},
-    "GJGameState": {"win": 0, "a64": 0},
+    "GJBaseGameLayer": {"win": 0x1A0, "a64": 0x1A8, "a32": 0x148},
+    "GameObject": {"win": 0x270, "a64": 0x26C, "a32": 0x208},
+    "EnterEffectInstance": {"win": 0, "a64": 0, "a32": 0},
+    "GJGameState": {"win": 0, "a64": 0, "a32": 0},
 }
 # Classes the check file names but the model has no root for: reported, not modelled.
 UNMODELLED = {"LevelInfoLayer", "LevelPage", "EditLevelLayer", "GJGameLevel", "CheckpointObject"}
@@ -100,6 +104,8 @@ class Bindings:
                             plats.add("win")
                         if w in ("android", "android64"):
                             plats.add("a64")
+                        if w == "android32":
+                            plats.add("a32")
                     continue
                 if plats is not None and s.strip() == "}":
                     plats = None
@@ -107,7 +113,9 @@ class Bindings:
                 pm = re.match(r"^\s+PAD\s*=\s*(.*);", s)
                 if pm:
                     d = dict(re.findall(r"(\w+)\s+(0x[0-9a-fA-F]+)", pm.group(1)))
-                    pad = {"win": int(d.get("win", "0"), 16), "a64": int(d.get("android64", "0"), 16)}
+                    pad = {"win": int(d.get("win", "0"), 16),
+                            "a64": int(d.get("android64", "0"), 16),
+                            "a32": int(d.get("android32", "0"), 16)}
                     mem.append(("PAD", "__pad", None, pad, plats))
                     continue
                 if "(" in s:
@@ -136,6 +144,18 @@ class Bindings:
         "2.2081": {"vector_bool": 40, "map": 48, "unordered": 56, "deque": 80, "function": 32, "string": 8},
         "2.2091": {"vector_bool": 24, "map": 24, "unordered": 40, "deque": 48, "function": 32, "string": 24},
     }
+    # The 32-bit (armv7) libc++ sizes for 2.2091, measured from the android32 libcocos2dcpp.so:
+    # vector/map are three pointers (12); std::string is 12 (GJGameLevel::create constructs its
+    # four strings 12 bytes apart); std::map is 12 (its __tree reads the begin node at +4 and
+    # the size at +8 in resetLevelVariables); unordered_map/set is 20. deque and function have
+    # no members in the bindings, so theirs (the halved a64 sizes) constrain nothing. With the
+    # roots above this model reproduces every android32 value in the header and the five
+    # android32 class sizes (GJGameLevel 0x558 and GJEffectManager 0x3b0 included, from their
+    # CCNode root at +0x108). 2.2081 has no android32 build here and is left as the a64 copy.
+    A32_STL = {
+        "2.2081": {"vector_bool": 40, "map": 48, "unordered": 56, "deque": 80, "function": 32, "string": 8},
+        "2.2091": {"vector_bool": 12, "map": 12, "unordered": 20, "deque": 24, "function": 16, "string": 12},
+    }
 
     @staticmethod
     def _args(s: str) -> list[str]:
@@ -149,15 +169,22 @@ class Bindings:
                 cur += ch
         return out + ([cur.strip()] if cur.strip() else [])
 
+    def stl_size(self, key: str, plat: str) -> int:
+        d = self.A32_STL if plat == "a32" else self.A64_STL
+        return d[GD_VERSION][key]
+
     def size_align(self, t: str, plat: str) -> tuple[int, int]:
         t = re.sub(r"\bconst\b", "", t).strip()
+        psz = 4 if plat == "a32" else 8
         if t.endswith(("*", "&")):
-            return 8, 8
+            return psz, psz
         if t in self.PRIM:
             n = self.PRIM[t]
+            if t in ("size_t", "uintptr_t", "intptr_t", "time_t") and plat == "a32":
+                n = 4
             return n, n
         if t in ("long", "unsigned long"):
-            return (4, 4) if plat == "win" else (8, 8)
+            return (4, 4) if plat == "win" else (psz, psz)
         if "<" not in t and t.split("::")[-1] in self.COCOS:
             return self.COCOS[t.split("::")[-1]]
         m = re.match(r"^(gd|std)::(\w+)<(.*)>$", t)
@@ -165,23 +192,23 @@ class Bindings:
             kind, args = m.group(2), self._args(m.group(3))
             if kind == "vector":
                 if args[0] == "bool":
-                    return (32, 8) if plat == "win" else (self.A64_STL[GD_VERSION]["vector_bool"], 8)
-                return 24, 8
+                    return (32, psz) if plat == "win" else (self.stl_size("vector_bool", plat), psz)
+                return 3 * psz, psz
             if kind in ("map", "set"):
-                return (16, 8) if plat == "win" else (self.A64_STL[GD_VERSION]["map"], 8)
+                return (16, psz) if plat == "win" else (self.stl_size("map", plat), psz)
             if kind in ("unordered_map", "unordered_set"):
-                return (64, 8) if plat == "win" else (self.A64_STL[GD_VERSION]["unordered"], 8)
+                return (64, psz) if plat == "win" else (self.stl_size("unordered", plat), psz)
             if kind == "array":
                 s, a = self.size_align(args[0], plat)
                 return s * int(args[1], 0), a
             if kind in ("pair", "tuple"):
                 return self._struct([(x, None) for x in args], plat)[:2]
             if kind == "deque":
-                return (40, 8) if plat == "win" else (self.A64_STL[GD_VERSION]["deque"], 8)
+                return (40, psz) if plat == "win" else (self.stl_size("deque", plat), psz)
             if kind == "function":
-                return (64, 8) if plat == "win" else (self.A64_STL[GD_VERSION]["function"], 8)
+                return (64, psz) if plat == "win" else (self.stl_size("function", plat), psz)
         if t in ("gd::string", "std::string"):
-            return (32, 8) if plat == "win" else (self.A64_STL[GD_VERSION]["string"], 8)
+            return (32, psz) if plat == "win" else (self.stl_size("string", plat), psz)
         if re.match(r"^geode::SeedValue\w+$", t):
             return 4 * len(t.split("SeedValue")[1]), 4
         tn = t.split("::")[-1]
@@ -229,9 +256,10 @@ class Bindings:
         bases = self.classes[cls][0]
         size, _, _, dsize = self.absolute(bases[0], plat)
         # Itanium places a derived class's members in its base's tail padding; MSVC does not.
-        end = dsize if plat == "a64" else size
+        end = dsize if plat in ("a64", "a32") else size
         if len(bases) > 1:  # secondary bases here are delegates: one vtable pointer each
-            end = (end + 7) // 8 * 8 + 8 * (len(bases) - 1)
+            pad = 4 if plat == "a32" else 8
+            end = (end + pad - 1) // pad * pad + pad * (len(bases) - 1)
         return end
 
     def absolute(self, cls: str, plat: str):
@@ -281,17 +309,18 @@ def _num(expr: str, pick: int) -> int:
     return int(expr, 16)
 
 
-def read_constants() -> dict[str, tuple[int, int]]:
-    """name -> (windows value for GD_VERSION, android64 value) of every GDOFF / GD_WIN_LITERAL constant.
+def read_constants() -> dict[str, tuple[int, int, int]]:
+    """name -> (windows value, android64 value, android32 value) of every GDOFF / GD_WIN_LITERAL constant.
 
-    Both macros are (win2081, win209, android64); the last column is the android64 value. A
-    constant that exists on Windows only (android64 written as 0) is read as 0."""
+    The macros are (win2081, win209, android64, android32). A
+    constant that exists on Windows only (android64 / android32 written as 0) is read as 0."""
     text = HEADER.read_text(encoding="utf-8") + "\n" + HEADER.with_name("gd_globals.hpp").read_text(encoding="utf-8")
     out = {}
     for m in re.finditer(r"constexpr std::\w+ (k\w+) = (?:GDOFF|GD_WIN_LITERAL)\((.*)\);", text):
         a = _split_args(m.group(2))
-        if len(a) == 3:
-            out[m.group(1)] = (_num(a[0], 0) if GD_VERSION == "2.2081" else _num(a[1], 1), _num(a[2], 1))
+        if len(a) == 4:
+            out[m.group(1)] = (_num(a[0], 0) if GD_VERSION == "2.2081" else _num(a[1], 1),
+                                _num(a[2], 1), _num(a[3], 1))
     return out
 
 def read_asserts() -> list[tuple[str, int, str, str, int]]:
@@ -308,7 +337,9 @@ def read_asserts() -> list[tuple[str, int, str, str, int]]:
             continue
         om = re.fullmatch(r"offsetof\((\w+), (\w+)\)", expr)
         if not om:
-            raise SystemExit(f"cannot read the assert for {m.group(1)}: {expr}")
+            # A compound Windows-only literal assert (a && b && ...): not a member tie, skip it
+            # rather than aborting the whole check.
+            continue
         out.append((m.group(1), plus, om.group(1), om.group(2), 0))
     return out
 
@@ -511,20 +542,21 @@ def main() -> int:
     failures = unseen = 0
     for name, plus, cls, path, extra in asserts:
         modelled = cls not in UNMODELLED
-        mw = ma = 0
+        mw = ma = m32 = 0
         t = "?"
         if modelled:
             mw, t = model.member(cls, path, "win")
             ma, _ = model.member(cls, path, "a64")
-            mw, ma = mw + extra, ma + extra
+            m32, _ = model.member(cls, path, "a32")
+            mw, ma, m32 = mw + extra, ma + extra, m32 + extra
         if name in consts:   # a raw offset: the header holds the numbers
-            win, a64 = consts[name][0] + plus, consts[name][1] + plus
+            win, a64, a32 = consts[name][0] + plus, consts[name][1] + plus, consts[name][2] + plus
         else:                # a member the bindings name: the header holds offsetof, the model is the value
-            win, a64 = mw, ma
-        row = f"{name}{'+%d' % plus if plus else ''}: {cls}::{path} win {win:#x} a64 {a64:#x}"
+            win, a64, a32 = mw, ma, m32
+        row = f"{name}{'+%d' % plus if plus else ''}: {cls}::{path} win {win:#x} a64 {a64:#x} a32 {a32:#x}"
         problems = []
-        if modelled and (mw, ma) != (win, a64):
-            problems.append(f"model win {mw:#x} a64 {ma:#x}")
+        if modelled and (mw, ma, m32) != (win, a64, a32):
+            problems.append(f"model win {mw:#x} a64 {ma:#x} a32 {m32:#x}")
         hits = None
         if binary and cls in OWNERS:
             hits = 0

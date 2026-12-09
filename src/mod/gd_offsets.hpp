@@ -2,7 +2,8 @@
 // ============================================================
 // Raw offsets into GD's objects and data, per platform.
 //
-// Every offset the mod reads without a bindings name lives here, as GDOFF(win, android64).
+// Every offset the mod reads without a bindings name lives here, as
+// GDOFF(win2081, win209, android64, android32).
 // The Windows value is the 2.2081 literal the code used before this header existed, unchanged,
 // so the Windows build compiles to the same instructions. The android64 value was measured on
 // libcocos2dcpp.so, arm64-v8a, 2.2091 (store version code 43), sha256
@@ -28,6 +29,23 @@
 // a wrong measurement fails the build rather than reading the neighbouring field.
 //
 // A new raw offset goes here, with all three values. A platform without values stops the build.
+//
+// The android32 values were measured the same way on the armv7 (32-bit) libcocos2dcpp.so,
+// GD 2.2091, in the same functions: kLayerUnkPoint17Y (getMinPortalY / getMaxPortalY read the
+// float at +0x1dc and the bool at +0x240), kLayerGateMap (playerWasTouchingObject /
+// playerTouchedTrigger pass this+0x3cc to the map's __tree; resetLevelVariables clears it there),
+// kLayerCollisionBlockSectionSizes (addToSection resizes the vector at +0x2c88, between
+// +0x2c70 and +0x2c7c; removeObjectFromSection / staticObjectsInRect agree),
+// kLayerSectionSizeX / Y (addToSection, updateObjectSection and staticObjectsInRect divide by
+// the floats at +0x2ca0 / +0x2ca4), kLayerLevelEndAnimStarted (playEndAnimationToPos raises the
+// byte at +0x2c08; canPauseGame reads it; resetLevel / resetLevelVariables clear it),
+// kPlayLayerEndLatch (PlayLayer::checkForEnd tests and sets the byte at +0x2e3c; resetLevel clears it),
+// kPlayerBallStake (runBallRotation sets the byte at +0x5c8, right after the two rotation-speed
+// floats at +0x5c0 / +0x5c4; stopRotation clears it and +0x5c9; save/loadFromCheckpoint copy both),
+// and the three seeds (the LCG globals in fast_rand / resetObject / GJBaseGameLayer::init).
+// tools/android_offsets.py's a32 model (roots GJBaseGameLayer +0x148 and GameObject +0x208;
+// libc++ sizes vector 12, map 12, unordered_map 20, string 12) reproduces every one of these
+// against the bindings, and the five class sizes in gd_offsets_check.cpp.
 //
 // The win209 column was written before 2.209's Geode bindings existed: it comes from matching the
 // functions of the two Windows binaries and comparing the member accesses in each pair. The
@@ -73,7 +91,7 @@
 #include <cstddef>
 #include <cstdint>
 
-// GDOFF(win2081, win209, android64): the Windows value for GD 2.2081, the Windows value for GD 2.209 and
+// GDOFF(win2081, win209, android64, android32): the Windows value for GD 2.2081, the Windows value for GD 2.209 and
 // later (GEODE_COMP_GD_VERSION >= 22090), and the android64 value, which is GD 2.2091's (versionCode 43,
 // libcocos2dcpp.so sha256 700588a06cc17cc963cc480cac4294f5cd55ee4cace062e69383e38c61b3b291). The android64 values
 // of 2.2081 (v0.5.0) are in the history of this file; an Android build is only made for 2.2091.
@@ -97,17 +115,20 @@
 #endif
 #if defined(GEODE_IS_WINDOWS)
 #if GEODE_COMP_GD_VERSION >= 22090
-#define GDOFF(win, win209, android64) (win209)
-#define GD_WIN_LITERAL(win, win209, android64) (win209)
+#define GDOFF(win, win209, android64, android32) (win209)
+#define GD_WIN_LITERAL(win, win209, android64, android32) (win209)
 #else
-#define GDOFF(win, win209, android64) (win)
-#define GD_WIN_LITERAL(win, win209, android64) (win)
+#define GDOFF(win, win209, android64, android32) (win)
+#define GD_WIN_LITERAL(win, win209, android64, android32) (win)
 #endif
 #elif defined(GEODE_IS_ANDROID64)
-#define GDOFF(win, win209, android64) (android64)
-#define GD_WIN_LITERAL(win, win209, android64) (android64)
+#define GDOFF(win, win209, android64, android32) (android64)
+#define GD_WIN_LITERAL(win, win209, android64, android32) (android64)
+#elif defined(GEODE_IS_ANDROID32)
+#define GDOFF(win, win209, android64, android32) (android32)
+#define GD_WIN_LITERAL(win, win209, android64, android32) (android32)
 #else
-#error "gd_offsets.hpp: no raw offsets for this platform (Windows and android64 only)"
+#error "gd_offsets.hpp: no raw offsets for this platform (Windows, android64 and android32 only)"
 #endif
 
 namespace gdoff {
@@ -120,10 +141,10 @@ inline constexpr std::size_t kGameState = offsetof(GJBaseGameLayer, m_gameState)
 #pragma clang diagnostic ignored "-Winvalid-offsetof"
 #endif
 
-// ---- GJBaseGameLayer (m_gameState is embedded at +0x1a8 on both) ----
+// ---- GJBaseGameLayer (m_gameState is embedded at +0x1a8 on Windows/android64, +0x148 on android32) ----
 inline constexpr std::size_t kLayerCameraZoom = GDOFF_STATE(m_cameraZoom);        // m_gameState.m_cameraZoom
 inline constexpr std::size_t kLayerCameraOffsetY = GDOFF_STATE(m_cameraOffset) + offsetof(cocos2d::CCPoint, y);     // m_gameState.m_cameraOffset.y
-inline constexpr std::size_t kLayerUnkPoint17Y = GDOFF(0x23c, 0x23c, 0x23c);       // m_gameState.m_staticCameraActive.y (the bindings' name for the point the band code reads)
+inline constexpr std::size_t kLayerUnkPoint17Y = GDOFF(0x23c, 0x23c, 0x23c, 0x1dc);       // m_gameState.m_staticCameraActive.y (the bindings' name for the point the band code reads)
 inline constexpr std::size_t kLayerUnkBool1 = GDOFF_STATE(m_dualStaticCamera);          // m_gameState.m_unkBool1
 inline constexpr std::size_t kLayerFreeMode = GDOFF_STATE(m_isFreeMode);          // m_gameState.m_isFreeMode
 inline constexpr std::size_t kLayerCurrentChannel = GDOFF_STATE(m_currentChannel);    // m_gameState.m_currentChannel
@@ -146,12 +167,12 @@ inline constexpr std::size_t kLayerShaderLayer = offsetof(GJBaseGameLayer, m_sha
 // read off the 2.209b decompilation (11-14). It is m_gameState.m_activatedObjectIDs in the 2.2091 bindings (gd_offsets_check.cpp holds it to that).
 // android64 (2.2091): state+0x2e8, not the Windows number -- GJGameState is 0x60 shorter before it there; the map's root is read by
 // GJBaseGameLayer::playerWasTouchingObject and playerTouchedTrigger at +0x498, and init / resetLevelVariables construct and clear it at +0x490.
-inline constexpr std::size_t kLayerGateMap = GDOFF(0x4f0, 0x4f0, 0x490);
+inline constexpr std::size_t kLayerGateMap = GDOFF(0x4f0, 0x4f0, 0x490, 0x3cc);
 inline constexpr std::size_t kLayerRandomSeed = offsetof(GJBaseGameLayer, m_randomSeed);      // m_randomSeed
 inline constexpr std::size_t kLayerNonEffectObjects = offsetof(GJBaseGameLayer, m_nonEffectObjects);       // m_nonEffectObjects
 inline constexpr std::size_t kLayerCollisionBlockSections = offsetof(GJBaseGameLayer, m_collisionBlockSections); // m_collisionBlockSections
 inline constexpr std::size_t kLayerNonEffectObjectsSizes = offsetof(GJBaseGameLayer, m_nonEffectObjectsSizes);  // m_nonEffectObjectsSizes
-inline constexpr std::size_t kLayerCollisionBlockSectionSizes = GDOFF(0x3670, GD209(0x37b0, 0x3770), 0x3510); // m_collisionBlockSectionSizes
+inline constexpr std::size_t kLayerCollisionBlockSectionSizes = GDOFF(0x3670, GD209(0x37b0, 0x3770), 0x3510, 0x2c88); // m_collisionBlockSectionSizes
 inline constexpr std::size_t kLayerMaxGameplayY = offsetof(GJBaseGameLayer, m_maxGameplayY);    // m_maxGameplayY
 
 // ---- PlayerObject ----
@@ -172,7 +193,7 @@ inline constexpr std::size_t kPlayerRotationSpeed = offsetof(PlayerObject, m_rot
 // values follow m_rotationSpeed's shift and are checked against the dump's b728 column. The 2.2091 bindings call it m_isRotating (gd_offsets_check.cpp).
 // android64 (2.2091): runBallRotation raises it, stopRotation clears it, togglePlayerScale and updateRotation read it, and PlayerObject::
 // saveToCheckpoint / loadFromCheckpoint copy it.
-inline constexpr std::size_t kPlayerBallStake = GDOFF(0x728, 0x730, 0x6f8);
+inline constexpr std::size_t kPlayerBallStake = GDOFF(0x728, 0x730, 0x6f8, 0x5c8);
 inline constexpr std::size_t kPlayerLastSpiderFlipTime = offsetof(PlayerObject, m_lastSpiderFlipTime); // m_lastSpiderFlipTime
 inline constexpr std::size_t kPlayerAccelerating = offsetof(PlayerObject, m_isAccelerating);       // m_isAccelerating
 inline constexpr std::size_t kPlayerCollidedBottomMaxY = offsetof(PlayerObject, m_collidedBottomMaxY); // m_collidedBottomMaxY
@@ -309,21 +330,21 @@ inline constexpr std::size_t kLevelPracticeAttempts = 0x6ac;
 // libcocos2dcpp.so's load base on Android, whose first segment has vaddr 0.
 
 // ---- raw literals that were in the code, not in this header (Windows; the same literal everywhere else) ----
-// GD_WIN_LITERAL(2.2081, 2.209, android64 2.2091). The android64 values were each found in the Android function that uses the member:
+// GD_WIN_LITERAL(2.2081, 2.209, android64 2.2091, android32 2.2091). The android64 and android32 values were each found in the Android function that uses the member:
 //   kPlayLayerEndLatch: PlayLayer::checkForEnd tests the byte (ldrb) and sets it (strb) before it starts the end animation; PlayLayer::resetLevel clears it.
 //   kLayerLevelEndAnimStarted: PlayLayer::playEndAnimationToPos raises it, levelComplete / resetLevel / GJBaseGameLayer::resetLevelVariables write it,
 //     GJBaseGameLayer::update and PlayLayer::canPauseGame read it (hooks_gamelayer.cpp holds it to offsetof(PlayLayer, m_levelEndAnimationStarted)).
 //   kLayerSectionSizeX / Y: the floats updateObjectSection, addToSection and staticObjectsInRect divide a position by (m_sectionXFactor / m_sectionYFactor).
-inline constexpr std::size_t kPlayLayerEndLatch = GD_WIN_LITERAL(0x3878, GD209(0x3a68, 0x3a28), 0x3798);            // checkForEnd's latch byte (PlayLayer)
-inline constexpr std::size_t kLayerLevelEndAnimStarted = GD_WIN_LITERAL(0x3570, GD209(0x36b0, 0x3670), 0x3418);     // m_levelEndAnimationStarted
-inline constexpr std::size_t kLayerSectionSizeX = GD_WIN_LITERAL(0x36a0, GD209(0x37e0, 0x37a0), 0x3540);            // float, the section cell width cpfollowsection divides by
-inline constexpr std::size_t kLayerSectionSizeY = GD_WIN_LITERAL(0x36a4, GD209(0x37e4, 0x37a4), 0x3544);            // float, the cell height
+inline constexpr std::size_t kPlayLayerEndLatch = GD_WIN_LITERAL(0x3878, GD209(0x3a68, 0x3a28), 0x3798, 0x2e3c);            // checkForEnd's latch byte (PlayLayer)
+inline constexpr std::size_t kLayerLevelEndAnimStarted = GD_WIN_LITERAL(0x3570, GD209(0x36b0, 0x3670), 0x3418, 0x2c08);     // m_levelEndAnimationStarted
+inline constexpr std::size_t kLayerSectionSizeX = GD_WIN_LITERAL(0x36a0, GD209(0x37e0, 0x37a0), 0x3540, 0x2ca0);            // float, the section cell width cpfollowsection divides by
+inline constexpr std::size_t kLayerSectionSizeY = GD_WIN_LITERAL(0x36a4, GD209(0x37e4, 0x37a4), 0x3544, 0x2ca4);            // float, the cell height
 #if defined(GEODE_IS_WINDOWS)
 // Windows only: the two sites that use these (the takeover's static_assert in hooks_gamelayer.cpp, the area position's vtable call in areaenv.hpp) are
 // compiled on Windows alone -- Android names the member (m_pendingCheckpoint) and calls getRealPosition() -- so there is no android64 value, and an
 // Android build that reaches for one stops at compile time.
-inline constexpr std::size_t kPlayerPendingCheckpoint = GD_WIN_LITERAL(0x890, 0x898, 0);        // PlayerObject::m_pendingCheckpoint
-inline constexpr std::size_t kObjPositionVtblSlot = GD_WIN_LITERAL(0x4a8, 0x4b8, 0);            // GameObject's vtable slot of getRealPosition (CCNode gained two virtuals)
+inline constexpr std::size_t kPlayerPendingCheckpoint = GD_WIN_LITERAL(0x890, 0x898, 0, 0);        // PlayerObject::m_pendingCheckpoint
+inline constexpr std::size_t kObjPositionVtblSlot = GD_WIN_LITERAL(0x4a8, 0x4b8, 0, 0);            // GameObject's vtable slot of getRealPosition (CCNode gained two virtuals)
 #endif
 
 // ---- 22091, Windows only: what GJBaseGameLayer::processFollowActions (22091 base+0x339100) reads and writes (cfg follow=1, hooks_area.cpp; read only, nothing is written back) ----------------------------------
