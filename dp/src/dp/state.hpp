@@ -1541,10 +1541,18 @@ struct State {
 // [2026-11-19] 744 -> 752: evgate (the digest of the game events a lineage raised that an Event trigger listens for; accumulates, an anchor starts it at 0, 0 on a level with no Event trigger; not in the key, not serialized yet).
 // [2026-11-20] 752 -> 784: evKey (the events-only digest the key reads), tapN[8], tapAge[8] and tapWin (a Tap chain's presses as the key sees them: a count per chain Tap, saturating, the age of the count that reached what the
 // Counts read, and the edges of the last effect window). They accumulate along a lineage and are 0 on a level with no Tap whose group holds a trigger; an anchor starts them at 0.
+#if defined(__SIZEOF_POINTER__) && __SIZEOF_POINTER__ == 4
+// android32: the 13 pointer members (snapObj, usedOrb, snapObj2, usedOrb2, usedPad[4],
+// usedPad2[4], spdSpill) are 4 bytes instead of 8 (-52) and the alignment padding grows
+// by 4 (42, see state_serial.hpp), so 800 - 52 + 4 = 752. Measured by the compiler on
+// the armv7 build, not derived by hand: 'expression evaluates to 752 == 800'.
+constexpr size_t kStateBytes = 752;
+#else
 constexpr size_t kStateBytes =
     (680u +(size_t)(kTouchBits - 32) * sizeof(uint16_t)
           + (sizeof(TouchMask) - sizeof(uint32_t))
           + 2u * (sizeof(GravLatch) - sizeof(Bits<128>)) + 7u) / 8u * 8u + 8u + 8u + 16u + 8u + 8u + 8u + 8u + 8u + 8u + 8u + 8u + 8u + 8u;
+#endif
 static_assert(sizeof(State) == kStateBytes,
               "State changed size. If the new field ACCUMULATES over ticks, "
               "seed it in the --start anchor scan, print it in --seeddump, and "
