@@ -400,7 +400,6 @@ class $modify(GJBaseGameLayer) {
     // A level slice's copy takes the level's own 2.2 changes bytes right after every reset has derived its own (level_slice.hpp giveFlags22), so
     // the reset itself, checkpoint restores and the section search's restores all go on with the level's values.
     void resetLevelVariables() {
-        { char b[256]; snprintf(b, sizeof b, "DIAG resetLevelVariables entry p1=%p p2=%p p1icon=%p", (void*)m_player1, (void*)m_player2, m_player1 ? (void*)m_player1->m_iconSprite : nullptr); writeResult(b); }
         GJBaseGameLayer::resetLevelVariables();
         levelslice::giveFlags22(this);
     }
@@ -787,7 +786,6 @@ class $modify(GJBaseGameLayer) {
     }
 
     void update(float dt) {
-        { static int s_diagN = 0; if (s_diagN < 5) { ++s_diagN; char b[256]; snprintf(b, sizeof b, "DIAG update call %d p1=%p p2=%p p1icon=%p started=%d", s_diagN, (void*)m_player1, (void*)m_player2, m_player1 ? (void*)m_player1->m_iconSprite : nullptr, (int)g_started); writeResult(b); } }
         // Re-entrancy guard. GD's resetLevel calls update internally, so every hook
         // re-entry stacks another fast loop and the stack runs out (0xC00000FD). Nested
         // calls pass through; session bookkeeping, the fast loop and hotkeys belong to
@@ -2159,7 +2157,6 @@ class $modify(GJBaseGameLayer) {
     }
 
     void visit() {
-        { static int s_diagV = 0; if (s_diagV < 3) { ++s_diagV; char b[256]; snprintf(b, sizeof b, "DIAG visit call %d p1=%p p1icon=%p started=%d", s_diagV, (void*)m_player1, m_player1 ? (void*)m_player1->m_iconSprite : nullptr, (int)g_started); writeResult(b); } }
         // Self-recovery: if the game entered pause by some path, release it (a safety net
         // against callers other than the pauseGame hook). While paused no update arrives,
         // so this can only be noticed on the render side. Must come before the render

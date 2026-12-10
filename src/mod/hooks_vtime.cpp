@@ -39,6 +39,10 @@ class $modify(VTimeScheduler, cocos2d::CCScheduler) {
 };
 
 // cfg `rotdbg=<t0>,<t1>` (print only): every setRotation on player 1 in the tick range, with its return address.
+// Not on android32: there PlayerObject::setRotation is a single 4-byte `b.w` thunk immediately
+// before PlayerObject::setOpacity, and a hook trampoline patch (8 bytes) would overwrite
+// setOpacity's entry -- resetObject's setOpacity(0xff) then crashes on every level entry.
+#ifndef GEODE_IS_ANDROID32
 class $modify(RotDbgPlayer, PlayerObject) {
     GDSOLVER_HOOK_GUARD()
     void setRotation(float r) {
@@ -63,6 +67,7 @@ class $modify(RotDbgPlayer, PlayerObject) {
         PlayerObject::setRotation(r);
     }
 };
+#endif
 
 // cfg `camrand` (on; 0 = off): GJBaseGameLayer::updateCamera (0x23bcf0) draws the camera shake's offsets from the C library's
 // rand(), once per shake interval, and nothing seeds that generator: the draws follow whatever else the process drew

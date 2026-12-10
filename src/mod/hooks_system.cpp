@@ -235,6 +235,11 @@ class $modify(AppDelegate) {
         }
         AppDelegate::applicationDidEnterBackground();
     }
+#ifndef GEODE_IS_ANDROID32
+    // Not on android32: AppDelegate::applicationWillResignActive is a single 4-byte `b.w`
+    // thunk there, immediately before setIdleTimerDisabled/pauseSound, and a hook
+    // trampoline patch would overwrite those entries (same trap as
+    // PlayerObject::setRotation before setOpacity in hooks_vtime.cpp).
     void applicationWillResignActive() {
         if (g_started && !g_sessionOver) {
             ++g_resignBlocked;
@@ -245,6 +250,7 @@ class $modify(AppDelegate) {
         }
         AppDelegate::applicationWillResignActive();
     }
+#endif
     // The mod holds the engine's volume at zero while it is driving quietly (audio::hushVolumes),
     // and gives it back when the session ends. If the app goes away first -- a crash, an exit
     // mid-solve -- it has to be given back here, or the player's next launch is silent for a

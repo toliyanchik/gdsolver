@@ -188,7 +188,6 @@ class $modify(PlayLayer) {
 #endif
     }
     bool init(GJGameLevel* level, bool dontCreateObjects) {
-        { char b[128]; snprintf(b, sizeof b, "DIAG init entry this=%p level=%p", (void*)this, (void*)level); writeResult(b, true); }
         gate::memaudit::runPending();   // a session-end / leave audit still waiting for the player to calm down: it speaks for the session that ended, before any level is played (record_gate.hpp)
         g_botAttempt = false;   // a new layer, a new attempt (config.hpp, recordsHeld)
         {   // the game's physics rate for this level (tickrate_read.hpp); the Geode log says so when it is not the 240 the project was measured at
@@ -280,10 +279,7 @@ class $modify(PlayLayer) {
             g_swapTiming = false;
             return ok;
         }
-        { char b[128]; snprintf(b, sizeof b, "DIAG init pre done started=%d calling original", (int)g_started); writeResult(b); }
-        const bool initOk = PlayLayer::init(level, dontCreateObjects);
-        { char b[128]; snprintf(b, sizeof b, "DIAG init original returned %d p1=%p p2=%p", (int)initOk, (void*)m_player1, (void*)m_player2); writeResult(b); }
-        return initOk;
+        return PlayLayer::init(level, dontCreateObjects);
     }
 
     // A copy of the level slice, in a run that takes coins, builds its objects under the type of
@@ -322,11 +318,6 @@ class $modify(PlayLayer) {
     // The layer leaves its scene (the slice swap, the next level of a suite, the way out of a level): the sprites that follow its objects stop their
     // actions while the objects are still there (stopFollowerActions, helpers_game.hpp). The action manager keeps such a sprite alive past the layer,
     // and the sprite's call on itself reads the freed object (2.2091, the two-player custom MK2, 2026-10-20).
-    void onEnterTransitionDidFinish() {
-        { char b[256]; snprintf(b, sizeof b, "DIAG onEnterTransitionDidFinish p1=%p p2=%p p1icon=%p", (void*)m_player1, (void*)m_player2, m_player1 ? (void*)m_player1->m_iconSprite : nullptr); writeResult(b); }
-        PlayLayer::onEnterTransitionDidFinish();
-    }
-
     void onExit() {
         if (g_stopFollowers) {
             const int nf = stopFollowerActions(this);
@@ -381,7 +372,6 @@ class $modify(PlayLayer) {
 #endif
 
     void resetLevel() {
-        { char b[256]; snprintf(b, sizeof b, "DIAG resetLevel entry this=%p get=%p p1=%p p2=%p p1icon=%p p1icon2=%p started=%d", (void*)this, (void*)PlayLayer::get(), (void*)m_player1, (void*)m_player2, m_player1 ? (void*)m_player1->m_iconSprite : nullptr, m_player1 ? (void*)m_player1->m_iconSpriteSecondary : nullptr, (int)g_started); writeResult(b); }
         // A person has the input (mod/takeover.hpp): whatever asked for this reset -- GD after a
         // death, most often -- gets a restore of the takeover's checkpoint instead, at the next
         // frame boundary (takeoverRestore), and never a run from the head.
