@@ -34,12 +34,19 @@ jobs:
           - name: Windows (GD 2.2091, Geode 6)
             os: windows-latest
             target: Win64
+            configure-args: -DGDSOLVER_BUILD_DP=OFF
           - name: Android64 (GD 2.2091, Geode 6)
             os: ubuntu-latest
             target: Android64
+            configure-args: -DGDSOLVER_BUILD_DP=OFF
           - name: Android32 (GD 2.2091, Geode 6)
             os: ubuntu-latest
             target: Android32
+            # Static libc++ for this target only (see CMakeLists.txt): the game's armv7 libc++
+            # is older than the NDK's, and its interposed iostream destructors crash on
+            # mod-constructed streams. This flag comes after the action's own
+            # -DANDROID_STL=c++_shared, so it wins.
+            configure-args: -DGDSOLVER_BUILD_DP=OFF -DANDROID_STL=c++_static
 
     steps:
       - uses: actions/checkout@v7
@@ -54,7 +61,7 @@ jobs:
           target: ${{ matrix.target }}
           sdk: given
           bindings-ref: d14587bf6c08b9114b5605ec6a3c42cc16b02de6   # the upstream bindings commit the measured candidate was built with (2026-11-25)
-          configure-args: -DGDSOLVER_BUILD_DP=OFF
+          configure-args: ${{ matrix.configure-args }}
 
   package:
     name: Package (Windows + Android in one .geode)

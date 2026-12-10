@@ -140,5 +140,17 @@ if (GDSOLVER_BUILD_MOD)
         target_compile_definitions(${PROJECT_NAME} PRIVATE GDSOLVER_GEODE6=1)
     endif()
     setup_geode_mod(${PROJECT_NAME})
+    if (GEODE_TARGET_PLATFORM STREQUAL "Android32")
+        # The game's armv7 libc++ is older than the NDK r29 headers this is built with, and
+        # its iostream/istream objects are smaller and laid out differently (the locale
+        # impl pointer sits at a different offset in ios_base). The mod's undefined std
+        # symbols interpose to the game's copies, so a mod-constructed std::ifstream is
+        # destroyed by the game's ios_base destructor, which reads a null locale impl and
+        # crashes in __shared_count::__release_shared -- at startup, in MenuLayer::init's
+        # loadConfig. Android32 therefore links the static libc++ (ANDROID_STL=c++_static,
+        # set in the workflow) and binds its own definitions first, keeping every std
+        # object the mod constructs and destroys inside one consistent libc++.
+        target_link_options(${PROJECT_NAME} PRIVATE -Wl,-Bsymbolic)
+    endif()
     set(CMAKE_CURRENT_SOURCE_DIR ${GDSOLVER_SOURCE_DIR})
 endif()
