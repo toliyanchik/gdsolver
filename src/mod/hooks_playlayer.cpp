@@ -188,6 +188,7 @@ class $modify(PlayLayer) {
 #endif
     }
     bool init(GJGameLevel* level, bool dontCreateObjects) {
+        geode::log::info("DIAG init entry this={} level={}", (void*)this, (void*)level);
         gate::memaudit::runPending();   // a session-end / leave audit still waiting for the player to calm down: it speaks for the session that ended, before any level is played (record_gate.hpp)
         g_botAttempt = false;   // a new layer, a new attempt (config.hpp, recordsHeld)
         {   // the game's physics rate for this level (tickrate_read.hpp); the Geode log says so when it is not the 240 the project was measured at
@@ -279,7 +280,10 @@ class $modify(PlayLayer) {
             g_swapTiming = false;
             return ok;
         }
-        return PlayLayer::init(level, dontCreateObjects);
+        geode::log::info("DIAG init pre done started={} calling original", (int)g_started);
+        const bool initOk = PlayLayer::init(level, dontCreateObjects);
+        geode::log::info("DIAG init original returned {}", (int)initOk);
+        return initOk;
     }
 
     // A copy of the level slice, in a run that takes coins, builds its objects under the type of
@@ -372,6 +376,7 @@ class $modify(PlayLayer) {
 #endif
 
     void resetLevel() {
+        geode::log::info("DIAG resetLevel entry this={} get={} p1={} p2={} p1icon={} p1icon2={}", (void*)this, (void*)PlayLayer::get(), (void*)m_player1, (void*)m_player2, m_player1 ? (void*)m_player1->m_iconSprite : nullptr, m_player1 ? (void*)m_player1->m_iconSpriteSecondary : nullptr);
         // A person has the input (mod/takeover.hpp): whatever asked for this reset -- GD after a
         // death, most often -- gets a restore of the takeover's checkpoint instead, at the next
         // frame boundary (takeoverRestore), and never a run from the head.
