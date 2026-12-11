@@ -1553,9 +1553,11 @@ inline int g_escalations = 0;         // how many times the ladder has been give
 inline bool g_waveRelaxed = false;
 inline float g_waveRelaxedX = -1.f;   // the deepest death when it was eased: the stretch is measured from it
 constexpr float kWaveRelaxSpan = 900.f;
-// Is there something left to ease? The wave's behaviour, while it is on.
+// Is there something left to ease? The wave's behaviour, while it is on -- and never under cfg
+// `glitchstrict` (Config::glitchStrict, on by default): the route an eased search finds is one the mode
+// exists to reject, so a wall the human-like wave cannot pass is reported as a wall, not routed around.
 inline bool glitchSoftenable() {
-    return g_cfg.wavePulse > 1 && !g_waveRelaxed;
+    return g_cfg.wavePulse > 1 && !g_waveRelaxed && !g_cfg.glitchStrict;
 }
 
 // Nine significant digits, the same precision the dump is written with. Coarser than that and

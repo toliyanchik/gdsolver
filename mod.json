@@ -33,8 +33,8 @@
 		"solve-glitch": {
 			"type": "string",
 			"name": "Avoid glitches",
-			"description": "Off (default): search as usual. Glitches only: drops the routes that need frame-level precision, the gaps no hand can thread; the level may not be solved. Glitches + wave: also keeps the wave's button changes no faster than a hand can, keeps the wave off the terrain, and prefers fewer button changes and a line nearer the middle of its corridor. Experimental: where no route keeps that, it is dropped for that stretch (and the screen says so).",
-			"default": "Off",
+			"description": "Off: search as usual. Glitches only: drops the routes that need frame-level precision, the gaps no hand can thread; the level may not be solved. Glitches + wave (default): also keeps the wave's button changes no faster than a hand can, keeps the wave off the terrain, and prefers fewer button changes and a line nearer the middle of its corridor. Experimental: where no route keeps that, it is dropped for that stretch (and the screen says so).",
+			"default": "Glitches + wave",
 			"one-of": ["Off", "Glitches only", "Glitches + wave"]
 		},
 		"solve-search": {

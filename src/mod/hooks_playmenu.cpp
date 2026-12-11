@@ -280,7 +280,7 @@ inline const char* describeGlitch(int g) {
             return "Also keeps the wave's button changes no faster than a hand can, keeps the wave off the "
                    "terrain, and prefers fewer button changes and a line nearer the middle of its corridor. "
                    "Experimental: where no route keeps that, it is dropped for that stretch (and the screen "
-                   "says so).";
+                   "says so). Default.";
         default:
             return "Search as usual.";
     }
@@ -296,7 +296,7 @@ inline const char* describeSecSolve(bool on) {
 inline std::vector<std::string> glitchDetails() {
     std::vector<std::string> v;
     for (int g = 0; g < UI_GLITCH_COUNT; ++g)
-        v.push_back(std::string(uiGlitchName(g)) + (g == UI_GLITCH_OFF ? " (default)" : "") + ": " + describeGlitch(g));
+        v.push_back(std::string(uiGlitchName(g)) + (g == UI_GLITCH_WAVE ? " (default)" : "") + ": " + describeGlitch(g));
     return v;
 }
 

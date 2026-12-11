@@ -713,6 +713,13 @@ struct Config {
     // behaviour keeps them.
     double waveTidy = 0.0;
     int waveToggle = 0;
+    // cfg `glitchstrict` (ON): never fall back to a route that drops the wave behaviour. When a search
+    // with the human-like wave floor finds no anchor, the ladder normally eases that floor for the
+    // stretch and says so on screen (repair.hpp escalate, g_waveRelaxed) -- and the route it then finds
+    // can be one no hand can fly, which is the whole thing this mode exists to avoid. On, the wall
+    // stays a wall: the level may not be solved, and the run says that rather than handing back a
+    // swag route. Off restores the easing.
+    bool glitchStrict = true;
     // cfg `dpfixp2`: let the SECOND BODY's transition error decide, on its own, that a dual
     // transition is worth a record -- see writeFixup's no-op test, which is where it acts.
     //

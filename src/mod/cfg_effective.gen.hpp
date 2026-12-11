@@ -478,6 +478,7 @@ inline std::string modCfg() {
     put(s, "dpcoinwin", g_cfg.dpCoinWin);
     put(s, "glitchavoid", g_cfg.glitchDeco);
     put(s, "avoidwave", g_cfg.wavePulse, g_cfg.waveTidy, g_cfg.waveToggle);
+    put(s, "glitchstrict", g_cfg.glitchStrict);
     put(s, "wavepulse", g_cfg.wavePulse);
     put(s, "wavetidy", g_cfg.waveTidy);
     put(s, "wavetoggle", g_cfg.waveToggle);
