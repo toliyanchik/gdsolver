@@ -1132,7 +1132,22 @@ constexpr int kRungs[] = {24, 96, 240, 600, 1500, 3600, 7200, 14400, 28800};
 // different search from the driver's.
 constexpr long long kCap = 2000;
 constexpr double kYq = 0.25, kVq = 1.0;
-constexpr const char* kThreads = "8";
+// The search threads. dp's own default is 4; the mod asked for 8 unconditionally, which is right on an
+// 8-core desktop and wrong everywhere else -- the flying layers saturate, so on a 4-core phone (or an
+// emulator limited to fewer cores) 8 threads only take turns and every phase gets slower, the level
+// load and the resim included. Read the machine once and use its own count, clamped to the range the
+// search was measured in.
+inline std::string threadsArg() {
+    if (g_cfg.threads > 0)                 // cfg `threads=N`: the user's own count
+        return std::to_string(std::clamp(g_cfg.threads, 1, 64));
+    static const std::string v = [] {
+        unsigned n = std::thread::hardware_concurrency();
+        if (n == 0) n = 4;                 // unknown: dp's own default
+        n = std::clamp<unsigned>(n, 2u, 8u);
+        return std::to_string(n);
+    }();
+    return v;
+}
 // runLadder's fine retry: its search. The bins are the cube's (dp keyOf), the
 // window runs kFineLead ticks past GD's death, and a ladder asks it at most kFineTriesPerLadder
 // times (one per doomed rung, shallow to deep).
@@ -3598,7 +3613,7 @@ inline std::vector<std::string> baseArgs(const std::string& out,
                                "--cap", std::to_string(tiered ? kCapTiers[g_capTier - 1] : kCap),
                                "--shipyq", num(tiered ? kTierYq : kYq),
                                "--shipvq", num(tiered ? kTierVq : kVq),
-                               "--threads", kThreads};
+                               "--threads", threadsArg()};
     // The game's tick rate (tickrate.hpp), when it is not the 240 the solver was measured at: dp reads it from --tickrate and the argv line the manifest records carries it. At 240 nothing is passed.
     if (tickrate::kTicksPerSecondI != tickrate::kDefaultTicksPerSecond) { a.push_back("--tickrate"); a.push_back(std::to_string(tickrate::kTicksPerSecondI)); }
     if (g_cfg.dpPhaseProf) a.push_back("--phaseprof");   // print only (see timedSolve)
@@ -5247,7 +5262,7 @@ inline std::vector<std::string> buildResimArgs(long long t0, const std::string& 
                                "--out", base,
                                "--cap", std::to_string(kCap),
                                "--shipyq", num(kYq), "--shipvq", num(kVq),
-                               "--threads", kThreads};
+                               "--threads", threadsArg()};
     addStartP2dx(a, anchors::row(t0));   // dp --p2xoff
     addStartP2left(a, anchors::row(t0), anchors::row(t0 - 1));   // dp --shadowp2dir
     addStartRHover2(a, t0);   // dp --startrhover2 (cfg histseed2)

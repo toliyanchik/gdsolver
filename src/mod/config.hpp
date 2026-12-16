@@ -720,6 +720,11 @@ struct Config {
     // stays a wall: the level may not be solved, and the run says that rather than handing back a
     // swag route. Off restores the easing.
     bool glitchStrict = true;
+    // cfg `threads=N` (0 = auto): the search threads every dp call is given. 0 reads the machine's own
+    // count (clamped 2..8), which is what a phone wants: the flying layers saturate, so more threads than
+    // cores only take turns. Set it by hand when the device lies about its cores (an emulator reporting
+    // the host's count, or a big.LITTLE phone where only the fast cluster helps).
+    int threads = 0;
     // cfg `dpfixp2`: let the SECOND BODY's transition error decide, on its own, that a dual
     // transition is worth a record -- see writeFixup's no-op test, which is where it acts.
     //

@@ -758,6 +758,7 @@ inline bool loadDpCfg(const std::string& key, const std::string& val) {
         g_cfg.waveToggle = on ? kWaveToggleDefault : 0;
     }
     else if (key == "glitchstrict") g_cfg.glitchStrict = (val != "0");
+    else if (key == "threads") cfgNum(key, val, g_cfg.threads);
     else if (key == "wavepulse") cfgNum(key, val, g_cfg.wavePulse);
     else if (key == "wavetidy") cfgNum(key, val, g_cfg.waveTidy);
     else if (key == "wavetoggle") cfgNum(key, val, g_cfg.waveToggle);
