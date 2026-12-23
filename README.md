@@ -9,6 +9,14 @@ start the game. [Geode](https://geode-sdk.org) 6.0.0 or newer has to be installe
 mod does not load on Geode 5); see [Installing](#installing). The same file holds an experimental Android build
 (android64, GD 2.2091, Geode 6; [docs/ANDROID.md](docs/ANDROID.md)). The results and solutions published here were measured on Windows (GD 2.2091, Geode 6.0.0) in a 2560x1440 (16:9) window. At another resolution or texture quality, or on another platform (Android included), the same level can be solved differently and take a different time.
 
+> **Branch `android32-port`**: a fully functional **android32** (armv7) port of the mod for GD 2.2091 /
+> Geode 6.0.0, built and tested on a real 32-bit Android device. Its release is
+> [`v0.9.0-android32-port`](https://github.com/toliyanchik/gdsolver/releases/tag/v0.9.0-android32-port):
+> `gdsolver.solver.android32.geode` installs the 32-bit build alone, and the combined `gdsolver.solver.geode`
+> carries Windows, android64 and android32 together. This branch also changes the solver's defaults so it
+> **finds swag (TAS-only / frame-perfect) routes much more rarely** and its **wave paths are much more
+> natural** — see [Avoid glitches](#avoid-glitches) below.
+
 <p align="center">
   <img src="docs/media/solve-to-replay.webp" width="720"
        alt="gdsolver solving Bloodbath: the dark fast loop with the overlay counters climbing, then the screen coming back for the solution replayed at 1x, and its wave part">
@@ -285,8 +293,11 @@ GeometryDash.exe, libcocos2d.dll and libExtensions.dll) before it hooks anything
 built for it stays off, writes one line to the log and shows one line on screen, and the game plays as if
 it were not installed. Nothing else is needed — no Python, no external process, no second copy of the game.
 
-**Android** (android64, GD 2.2091 on Geode 6.0.0): the same gdsolver.solver.geode holds an Android build (since v0.8.1), which goes into the
-Geode launcher's geode/mods/ folder the same way. It is experimental. The results and solutions published here were measured on Windows (GD 2.2091, Geode 6.0.0) in a 2560x1440 (16:9) window. At another resolution or texture quality, or on another platform (Android included), the same level can be solved differently and take a different time.
+**Android** (android64 and android32, GD 2.2091 on Geode 6.0.0): the same gdsolver.solver.geode holds the Android builds (android64 since v0.8.1, **android32 on the `android32-port` branch**), which go into the
+Geode launcher's geode/mods/ folder the same way. The android64 build is experimental; the **android32 port (armv7)** on
+`android32-port` is **fully functional** — every offset, class size and random-seed address was measured from the armv7
+`libcocos2dcpp.so`, and the mod compiles and runs on a real 32-bit Android device (see the branch's release at
+[`v0.9.0-android32-port`](https://github.com/toliyanchik/gdsolver/releases/tag/v0.9.0-android32-port)). The results and solutions published here were measured on Windows (GD 2.2091, Geode 6.0.0) in a 2560x1440 (16:9) window. At another resolution or texture quality, or on another platform (Android included), the same level can be solved differently and take a different time.
 On Android the mod does not check the game's build as it does on Windows.
 [docs/ANDROID.md](docs/ANDROID.md) says how the port differs.
 
@@ -302,6 +313,28 @@ with the bot idle, record as usual.
 Installing it does **not** cost you your progress: the block is tied to an
 automated session being open, not to the mod being present. See
 [Safety](#safety--community-notes).
+
+## Avoid glitches
+
+The Solve menu has an **Avoid glitches** choice with three values, and on the `android32-port` branch the
+default is **Glitches + wave** (the options list marks it as the default):
+
+- **Glitches only** drops the routes that need frame-level precision — decorations drawn as hazards with
+  nothing under them are loaded as real hazards, so the search no longer threads the TAS-only gaps through
+  them.
+- **Glitches + wave** adds the wave behaviour: the wave's button may not change faster than a hand can
+  (`wavepulse=12`, 20 changes a second at most), the line is preferred near the middle of its corridor
+  (`wavetidy=8`), and every button change is charged (`wavetoggle=4`).
+
+Before this branch, a search with the wave floor turned on would **ease the floor for a stretch** when it
+found no anchor there (`escalate()` → `g_waveRelaxed`, announced on screen) and then hand back a route no
+hand can fly. That easing is now off by default: with the new `glitchstrict` key on (the default), a wall
+the human-like wave cannot pass **stays a wall** — the run says the level may not be solved instead of
+returning a swag route.
+
+Net effect: **swag routes are found much more rarely, and the wave path a solve produces is much more
+natural.** `glitchstrict=0` restores the old easing; `glitchavoid=0` and `avoidwave=0` in `autorun.cfg`
+turn the modes off.
 
 ## Building
 
@@ -337,7 +370,8 @@ GD's own record of the deepest attempt the game has verified, in the free area t
 The Options button (the gear at the menu's top right) opens the mod's settings page, where the
 Solve choices live: Section search, Avoid glitches (Off, Glitches only, or Glitches + wave), the
 search itself, and the fixed replay step, each with a description of what
-its values mean. Choices saved by earlier versions of the play menu are copied into those settings
+its values mean. On the `android32-port` branch **Avoid glitches defaults to "Glitches + wave"** and is
+strict (see [Avoid glitches](#avoid-glitches)). Choices saved by earlier versions of the play menu are copied into those settings
 the first time this version starts. Leaving a level ends its solve.
 
 A Solve that stops before it clears (you leave the level, close the game, or stop it) keeps the
